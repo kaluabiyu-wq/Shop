@@ -1,112 +1,114 @@
-# Shop: full-stack online store
+# Shop
 
-A realistic e-commerce app: browse and search products, cart, checkout, order history,
-and an admin area to manage products and orders.
+A full-stack online store for clothing, accessories, and handcrafted Ethiopian style. Shop pairs an ASP.NET Core Web API with a React single-page client, backed by PostgreSQL. Prices are shown in Ethiopian Birr (ETB), and the storefront supports multiple interface languages.
 
-| Layer    | Tech                                                    |
-| -------- | ------------------------------------------------------- |
-| Frontend | HTML, CSS, JavaScript, React 18 (Vite), React Router    |
-| Backend  | ASP.NET Core 8 Web API, EF Core 8, JWT auth, Swagger    |
-| Database | PostgreSQL 16                                           |
+
+## Overview
+
+Shop lets customers browse a product catalog, narrow it down with search, category, and stock filters, save items for later, compare products side by side, and manage a shopping cart. The API owns all business rules and data access, and the client is a thin, fast interface on top of it.
 
 ## Features
-- Register / log in (BCrypt-hashed passwords, JWT bearer tokens, `Customer` and `Admin` roles)
-- Product catalog with search, category filter, sorting and paging (server-side)
-- Persistent cart (localStorage), checkout with shipping address
-- Orders: stock is checked and decremented in a single transaction; the unit price is
-  locked in at purchase time; customers can cancel pending orders (stock is restored)
-- Oversell protection: PostgreSQL `xmin` optimistic concurrency on products
-- Admin: create/edit/delete products, view all orders, change order status
-- Recommendations: "Recommended for you" (recently viewed + best-sellers) and "You may also like" (same category, closest price) shown in an animated 3D coverflow carousel with pointer-tilt cards (respects `prefers-reduced-motion`)
-- 3D + motion: rotating 3D product ring in the hero, pointer-tilt product cards with glare, 3D tilt + hover-zoom on the product image, staggered card entrance, skeleton loading, page transitions, fly-to-cart animation with cart badge bounce (all disabled for `prefers-reduced-motion`; CSS/JS only, no extra dependencies)
-- Validation (DataAnnotations), ProblemDetails error responses, role-protected endpoints
 
-## Project layout
+- **Product catalog** with product images, categories, prices in ETB, and a live item count
+- **Search and filtering** by keyword, category, and an "In stock only" toggle
+- **Sorting** of results, including newest first
+- **Stock awareness**: out-of-stock items are clearly labeled and cannot be added to the cart
+- **Saved items** (wishlist) with a one-tap heart control on every product card
+- **Product comparison** across selected items
+- **Shopping cart** with a live item badge in the header
+- **Authentication**: sign up and log in
+- **Language selector** in the header for localized UI text
+- **Help section** for customer guidance
+- **Responsive layout** with a clean, card-based design
+
+## Tech Stack
+
+| Layer    | Technology                                   |
+| -------- | -------------------------------------------- |
+| Backend  | ASP.NET Core 8 Web API, C#                   |
+| Data     | Entity Framework Core, PostgreSQL            |
+| Frontend | React 18, Vite                               |
+| Tooling  | Git, GitHub, npm, .NET CLI                   |
+
+## Architecture
+
+The solution is split into two independently runnable applications:
+
 ```
-shop/
-├── docker-compose.yml          # PostgreSQL
-├── backend/Shop.Api/
-│   ├── Controllers/            # Auth, Categories, Products, Orders
-│   ├── Models/Entities.cs      # User, Category, Product, Order, OrderItem
-│   ├── Data/                   # AppDbContext + DbSeeder
-│   ├── Dtos/Dtos.cs            # request / response shapes
-│   ├── Services/TokenService.cs
-│   ├── Program.cs
-│   └── appsettings.json
-└── frontend/
-    └── src/
-        ├── api.js              # fetch wrapper (adds the JWT)
-        ├── context/            # AuthContext, CartContext
-        ├── components/         # Navbar, ProductCard, ProtectedRoute
-        └── pages/              # Products, ProductDetail, Cart, Login, Register, Orders, Admin
+Shop/
+├── Shop.Api/     # ASP.NET Core Web API (controllers, services, EF Core, migrations)
+├── client/       # React 18 + Vite single-page application
+├── docs/         # Screenshots and supporting documentation
+└── README.md
 ```
 
-## Run it
+The React client talks to the API over HTTP and JSON. The API validates requests, applies business rules, and uses Entity Framework Core to read and write PostgreSQL, so the database schema is managed through code-first migrations.
 
-**Prerequisites:** [.NET 8 SDK](https://dotnet.microsoft.com/download), Node.js 18+, and either Docker or a local PostgreSQL.
+> If your folder names differ from the layout above, adjust this section to match the repository.
 
-### 1. Database
-With Docker:
+## Getting Started
+
+### Prerequisites
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download)
+- [Node.js](https://nodejs.org/) 18 or later
+- [PostgreSQL](https://www.postgresql.org/download/) 14 or later
+
+### 1. Clone the repository
+
 ```bash
-docker compose up -d
-```
-Or with your own PostgreSQL, create a database and user matching
-`ConnectionStrings:Default` in `backend/Shop.Api/appsettings.json`:
-```sql
-CREATE USER shop WITH PASSWORD 'shop_pw';
-CREATE DATABASE shop OWNER shop;
+git clone https://github.com/kaluabiyu-wq/Shop.git
+cd Shop
 ```
 
-### 2. API
+
+
+Never commit real credentials. Prefer `dotnet user-secrets` or environment variables for local secrets.
+
+### 2. Run the API
+
 ```bash
-cd backend/Shop.Api
+cd Shop.Api
+dotnet restore
+dotnet ef database update
 dotnet run
 ```
-On first start the API creates the tables and seeds demo data.
-It listens on http://localhost:5000, with Swagger UI at http://localhost:5000/swagger.
 
-### 3. Frontend
+The API starts on the URL printed in the console. If Swagger is enabled, the interactive API documentation is available at `/swagger`.
+
+### 3. Run the client
+
+In a second terminal:
+
 ```bash
-cd frontend
+cd client
 npm install
 npm run dev
 ```
-Open http://localhost:5173. Vite proxies `/api` to the API on port 5000.
 
-### Demo accounts
-| Role     | Email                | Password     |
-| -------- | -------------------- | ------------ |
-| Admin    | admin@shop.local     | Admin123!    |
-| Customer | customer@shop.local  | Customer123! |
+Open the local address printed by Vite (typically `http://localhost:5173`).
 
-## EF Core migrations (recommended once you start changing the model)
-On first run the app uses `EnsureCreated`. To switch to real migrations:
-```bash
-dotnet tool install --global dotnet-ef
-cd backend/Shop.Api
-dotnet ef migrations add InitialCreate
-```
-Drop the `shop` database once (`docker compose down -v` then `up -d`) and run the API again.
-From then on the app applies migrations automatically at startup.
+## Configuration
 
-## API summary
-| Method | Endpoint                    | Access   |
-| ------ | --------------------------- | -------- |
-| POST   | /api/auth/register          | public   |
-| POST   | /api/auth/login             | public   |
-| GET    | /api/auth/me                | user     |
-| GET    | /api/categories             | public   |
-| GET    | /api/products               | public (`q`, `categoryId`, `sort`, `page`, `pageSize`) |
-| GET    | /api/products/{id}          | public   |
-| GET    | /api/products/{id}/recommendations | public (`count`) |
-| GET    | /api/products/recommended   | public (`ids`, `count`) |
-| POST / PUT / DELETE | /api/products[/{id}] | admin |
-| POST   | /api/orders                 | user (checkout) |
-| GET    | /api/orders/mine            | user     |
-| GET    | /api/orders/{id}            | owner or admin |
-| POST   | /api/orders/{id}/cancel     | owner or admin (pending only) |
-| GET    | /api/orders/all             | admin    |
-| PATCH  | /api/orders/{id}/status     | admin    |
+| Setting                          | Where                          | Purpose                          |
+| -------------------------------- | ------------------------------ | -------------------------------- |
+| `ConnectionStrings:DefaultConnection` | `Shop.Api/appsettings*.json` | PostgreSQL connection string     |
+| `VITE_API_URL`                   | `client/.env`                  | Base URL of the running API      |
+
+## Roadmap
+
+- Checkout and order history
+- Payment integration for local payment providers
+- Admin dashboard for managing products and inventory
+- Product reviews and ratings
+- Automated tests for the API and client
 
 ## Author
-Kalu Abiyu
+
+**Kalu Abiyu**
+Full-stack developer (.NET and Angular), based in Addis Ababa, Ethiopia.
+
+- GitHub: [@kaluabiyu-wq](https://github.com/kaluabiyu-wq)
+- LinkedIn: [linkedin.com/in/kalu-abiyu](https://www.linkedin.com/in/kalu-abiyu)
+
+Designed and built by Kalu Abiyu.
